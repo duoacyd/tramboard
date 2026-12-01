@@ -6,7 +6,7 @@ Project context and conventions for Claude Code working in this repo.
 
 Real-time tram departure board for Brno, Czech Republic. Pulls GTFS schedule data and the GTFS-Realtime vehicle-positions feed from KORDIS. No database — everything is in-memory. No build step — pure ES6 modules.
 
-Deployed on a self-hosted Linux server, running as a Docker container, auto-deployed via GitHub Actions on push to `main`.
+Deployed on a self-hosted Linux server as a Docker container. GitHub Actions builds the image on push to `main` and pushes it to GHCR; the server pulls it from cron.
 
 ## Tech stack
 
@@ -51,9 +51,9 @@ Tests use the built-in `node:test` runner (`npm test`, files in `test/`). They c
 
 ## CI/CD
 
-- **ci.yml**: syntax check of every file, import of every module, and `npm test` on every push/PR (on `main` it runs alongside the deploy, it does not gate it)
-- **deploy.yml**: self-hosted runner auto-deploys on push to `main` via `scripts/rebuild.sh -y`
-- Runner runs on the production server as `sysadmin` user, working dir `/home/sysadmin/brno-tram-display`
+- **ci.yml**: syntax check of every file, import of every module, and `npm test` on every push/PR. On a push to `main`, the `image` job then builds the image and pushes `ghcr.io/duoacyd/tramboard:main` and `:sha-<commit>`
+- The server (`/home/sysadmin/services/brno-tram-display`) runs `scripts/update.sh` from cron every 5 min: pull `:main`, restart if it changed. Log in `update.log` next to it
+- Nothing on GitHub can reach or run commands on the server, and there is no self-hosted runner. Keep it that way: no `runs-on: self-hosted`, and `update.sh` must never `git pull` (the server checkout is updated by hand)
 - Repo: `https://github.com/duoacyd/tramboard`
 
 ## Docker port binding
@@ -81,9 +81,8 @@ docker compose up --build -d
 docker compose logs -f
 docker compose down
 
-# Production redeploy
-./scripts/rebuild.sh -y
-./scripts/rebuild.sh --no-cache -y
+# On the server: deploy now instead of waiting for cron
+./scripts/update.sh
 
 # Debug verbose trip logging
 DEBUG=1 npm start

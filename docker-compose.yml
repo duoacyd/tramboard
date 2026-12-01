@@ -1,6 +1,9 @@
 services:
   tram-display:
     container_name: brno-tram-display
+    # Built and pushed by the `image` job in .github/workflows/ci.yml on every push to main;
+    # the server runs this (scripts/update.sh pulls it). `--build` builds it locally instead.
+    image: ghcr.io/duoacyd/tramboard:main
     build: .
     restart: unless-stopped
     ports:
@@ -21,3 +24,8 @@ services:
     dns:
       - 1.1.1.1
       - 8.8.8.8
+    # the board keeps everything in memory and writes no files
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]

@@ -61,7 +61,7 @@ src/
     └── time.js             # Prague timezone, GTFS overflow time handling
 res/                        # static logo images served by web display
 scripts/
-└── rebuild.sh              # production redeploy script
+└── update.sh               # server cron job: pull the new image, restart if it changed
 test/                       # node:test unit tests (npm test)
 ```
 
@@ -118,15 +118,17 @@ http://localhost:3000/?testWeather=rain&testCycle=5         # weather pinned to 
 
 ## Deploy
 
-The project ships with a self-hosted GitHub Actions runner that auto-deploys on push to `main`.
+Every push to `main` runs CI on GitHub's machines. When the tests pass, the `image` job builds the Docker image and pushes it to `ghcr.io/duoacyd/tramboard` as `:main` and `:sha-<commit>`.
 
-Manual redeploy:
-```bash
-./scripts/rebuild.sh -y            # rebuild and restart
-./scripts/rebuild.sh --no-cache -y # force full image rebuild
+The server pulls; GitHub never connects to it. A cron job runs `scripts/update.sh` every 5 minutes, which pulls `:main` and restarts the container only if the image changed:
+
+```
+*/5 * * * * /home/sysadmin/services/brno-tram-display/scripts/update.sh >> /home/sysadmin/services/brno-tram-display/update.log 2>&1
 ```
 
-The script stops the container, rebuilds the image, restarts, and cleans up dangling images.
+The script never runs `git pull`, so a push can't run anything on the server. The checkout there only provides `docker-compose.yml`, `.env` and the script itself: after changing one of those, read the diff and `git pull` on the server by hand.
+
+Roll back by pinning an older image in `docker-compose.yml` on the server (`image: ghcr.io/duoacyd/tramboard:sha-<commit>`) and running `docker compose up -d --no-build`. Put `:main` back afterwards, or cron keeps the old one.
 
 ### Binding to a LAN address
 
